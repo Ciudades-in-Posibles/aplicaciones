@@ -94,8 +94,8 @@ export function lecturaFalsa(canal) {
   return { descripcion: `Una toma del canal ${canal.nombre}.`, rostros_reconocibles: false, inadecuada: false, texto_inadecuado: false, motivo: '' };
 }
 
-/** Motivo del rechazo por lo que escribió el equipo (propuesta: el equipo lo revisa antes de publicar). */
-export const MOTIVO_TEXTO = 'Esta toma no sale al aire por lo que escribieron. Prueben con otras palabras.';
+/** Motivo del rechazo por lo que escribió el equipo (texto revisado por MangleRojo, 29 nov 2026). */
+export const MOTIVO_TEXTO = 'El texto necesita revisión para poder publicarse. Probemos con otras palabras.';
 
 /**
  * Valida la respuesta del modelo.

@@ -12,8 +12,8 @@ import { contarEnTopes } from './tope.js';
 
 const yaExiste = (err) => err?.code === 6 || err?.code === 'already-exists' || /ALREADY_EXISTS/.test(err?.message || '');
 
-/** Aviso al agotar el tope de la mesa (propuesta: el equipo lo revisa antes de publicar). */
-export const AVISO_TOPE_MESA = 'Entre todos los equipos ya miramos mucho en esta hora. Intenten de nuevo más tarde.';
+/** Aviso al agotar el tope de la mesa (texto revisado por MangleRojo, 29 nov 2026). */
+export const AVISO_TOPE_MESA = 'Se sobrepasó el límite de visualizaciones por hora.';
 export const AVISO_TOPE_EQUIPO = 'Este equipo llegó al tope de lecturas por hora. Intenten de nuevo más tarde.';
 
 /**
