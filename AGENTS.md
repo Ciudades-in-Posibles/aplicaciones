@@ -81,6 +81,6 @@ functions/                    servidor (codebase «aplicaciones»)
 - `npx -y firebase-tools@latest deploy --only firestore:transmisor` para publicar las reglas.
 - `npx -y firebase-tools@latest deploy --only functions:aplicaciones` para publicar la función (necesita el secreto `OPENROUTER_API_KEY` en Secret Manager).
 - Orden al publicar: primero reglas y función, después `hosting:transmisor`. La Consola nueva lista `topes`, y las reglas viejas se lo negarían.
-- App Check: la clave de reCAPTCHA Enterprise («Transmisor», solo dominios del Transmisor) está en `.env.production` como `VITE_RECAPTCHA_SITE_KEY` desde el 1 nov 2026. `EXIGIR_APP_CHECK` sigue en `false` en `functions/index.js` (modo monitor): pasarlo a `true` se había planeado hacia el 10 nov 2026 y quedó sin hacer; se decide antes de cambiarlo. Nunca se exige en Firestore.
+- App Check: la clave de reCAPTCHA Enterprise («Transmisor», solo dominios del Transmisor) está en `.env.production` como `VITE_RECAPTCHA_SITE_KEY` desde el 1 nov 2026. `EXIGIR_APP_CHECK` está en `true` en `functions/index.js` desde dic 2026 (decisión de MangleRojo; en noviembre, 108 de 108 llamadas ya traían token). Volver al modo monitor (`false`) también lo decide MangleRojo. Nunca se exige en Firestore.
 
 Ver `docs/arquitectura.md` y `docs/stack.md`.

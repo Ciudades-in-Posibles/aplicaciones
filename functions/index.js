@@ -11,9 +11,11 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { callOpenRouterBackend } from './src/openrouter.js';
 import { transmitir } from './src/transmitir.js';
 
-// Cambiar a true hacia el 10 de noviembre, cuando los clientes ya envíen App Check.
-// Mientras sea false, solo se registra en el log si la llamada trae token.
-const EXIGIR_APP_CHECK = false;
+// Exigido desde dic 2026 (decisión de MangleRojo): en las partidas del 6 y el 13 de noviembre,
+// 108 de 108 llamadas traían un token válido. Sin token, la función responde `unauthenticated`
+// y el teléfono avisa. Para volver al modo monitor: false y publicar la función otra vez.
+// En el emulador no se exige: el modo local (`npm run dev:local`) no tiene clave de reCAPTCHA.
+const EXIGIR_APP_CHECK = process.env.FUNCTIONS_EMULATOR !== 'true';
 
 const openrouterKey = defineSecret('OPENROUTER_API_KEY');
 
