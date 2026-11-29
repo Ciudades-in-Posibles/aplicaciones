@@ -64,7 +64,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['nombre', 'abierta', 'creada'])
         && texto(request.resource.data, 'nombre', 60)
         && request.resource.data.abierta is bool
-        && mesa.matches('^[A-Z0-9]{4,16}$');
+        // Solo al crear: las mesas viejas de 4 o 5 caracteres siguen sirviendo para todo lo demás.
+        && mesa.matches('^[A-Z0-9]{6,16}$');
       allow update: if esConsola()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'abierta', 'maletin'])
         && texto(request.resource.data, 'nombre', 60)
@@ -73,14 +74,17 @@ service cloud.firestore {
       // «Borrar mesa» en la Consola: primero vacía las subcolecciones y al final borra la mesa.
       allow delete: if esConsola();
 
-      // Llave única del nombre de equipo dentro de la mesa.
+      // Llave única del nombre de equipo dentro de la mesa. Se crea solo junto con el equipo de esa
+      // sesión y con su misma llave; como «equipos» no se edita, queda una llave por sesión.
       match /nombres/{llave} {
         allow get: if autenticado();
         allow list, delete: if esConsola();
         allow create: if autenticado() && abierta(mesa)
           && request.resource.data.keys().hasOnly(['uid'])
           && request.resource.data.uid == request.auth.uid
-          && llave.size() >= 2 && llave.size() <= 40;
+          && llave.matches('^[a-z0-9-]{2,40}$')
+          && existsAfter(/databases/$(database)/documents/mesas/$(mesa)/equipos/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/mesas/$(mesa)/equipos/$(request.auth.uid)).data.llave == llave;
         allow update: if false;
       }
 
@@ -91,6 +95,9 @@ service cloud.firestore {
         allow create: if autenticado() && request.auth.uid == uid && abierta(mesa)
           && request.resource.data.keys().hasOnly(['nombre', 'llave', 'creado'])
           && texto(request.resource.data, 'nombre', 32)
+          && request.resource.data.nombre.size() >= 2
+          && request.resource.data.llave is string
+          && request.resource.data.creado == request.time
           && existsAfter(/databases/$(database)/documents/mesas/$(mesa)/nombres/$(request.resource.data.llave))
           && getAfter(/databases/$(database)/documents/mesas/$(mesa)/nombres/$(request.resource.data.llave)).data.uid == uid;
         allow update: if false;
@@ -98,10 +105,19 @@ service cloud.firestore {
 
       match /pantallas/{uid} {
         allow create: if autenticado() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['creada']);
+          && exists(/databases/$(database)/documents/mesas/$(mesa))
+          && request.resource.data.keys().hasOnly(['creada'])
+          && request.resource.data.keys().hasAll(['creada'])
+          && request.resource.data.creada == request.time;
         allow get: if autenticado() && request.auth.uid == uid;
         allow list, delete: if esConsola();
         allow update: if false;
+      }
+
+      // Topes de la mesa (p. ej. topes/mesa = {ventana, n}): solo los escribe la función
+      // transmisorTransmitir (Admin SDK). La Consola los lee y los borra al borrar la mesa.
+      match /topes/{doc} {
+        allow get, list, delete: if esConsola();
       }
 
       // Vecinos multiespecie de la mesa (Antena y /rastros). Los crea la Consola; su posición no se
