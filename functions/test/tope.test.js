@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contarLectura, ventanaDe, VENTANA_MS, MAX_LECTURAS_POR_HORA } from '../src/tope.js';
+import { contarLectura, contarEnTopes, ventanaDe, VENTANA_MS, MAX_LECTURAS_POR_HORA, MAX_LECTURAS_POR_MESA_POR_HORA } from '../src/tope.js';
 
 const T0 = 10 * VENTANA_MS + 5000;
 
@@ -35,4 +35,26 @@ test('datos guardados raros se tratan como cuenta cero', () => {
 
 test('un tope propio', () => {
   assert.equal(contarLectura({ ventana: 10, n: 2 }, T0, 2).permitido, false);
+});
+
+test('el tope de la mesa es 600 por hora', () => {
+  assert.equal(MAX_LECTURAS_POR_MESA_POR_HORA, 600);
+});
+
+test('dos topes: cuenta en los dos si los dos tienen cupo; topes/mesa inexistente empieza en cero', () => {
+  assert.deepEqual(contarEnTopes({ ventana: 10, n: 4 }, undefined, T0), { permitido: true, equipo: { ventana: 10, n: 5 }, mesa: { ventana: 10, n: 1 } });
+});
+
+test('dos topes: la lectura 601 de la mesa se niega aunque el equipo tenga cupo', () => {
+  assert.deepEqual(contarEnTopes({ ventana: 10, n: 0 }, { ventana: 10, n: MAX_LECTURAS_POR_MESA_POR_HORA }, T0), { permitido: false, negado: 'mesa' });
+  assert.equal(contarEnTopes(undefined, { ventana: 10, n: MAX_LECTURAS_POR_MESA_POR_HORA - 1 }, T0).permitido, true);
+});
+
+test('dos topes: el del equipo niega aunque la mesa tenga cupo; si los dos están agotados, gana el del equipo', () => {
+  assert.deepEqual(contarEnTopes({ ventana: 10, n: MAX_LECTURAS_POR_HORA }, { ventana: 10, n: 3 }, T0), { permitido: false, negado: 'equipo' });
+  assert.deepEqual(contarEnTopes({ ventana: 10, n: MAX_LECTURAS_POR_HORA }, { ventana: 10, n: MAX_LECTURAS_POR_MESA_POR_HORA }, T0), { permitido: false, negado: 'equipo' });
+});
+
+test('dos topes: una ventana nueva reinicia la mesa', () => {
+  assert.deepEqual(contarEnTopes(undefined, { ventana: 10, n: MAX_LECTURAS_POR_MESA_POR_HORA }, 11 * VENTANA_MS).mesa, { ventana: 11, n: 1 });
 });

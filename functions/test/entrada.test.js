@@ -95,3 +95,14 @@ test('rastro: celda de la zona y vecino válidos', async () => {
   d.toma.vecino = undefined; rechaza(d); // celda sin vecino
   d.toma.celda = undefined; d.toma.vecino = 'abc123'; rechaza(d); // vecino sin celda
 });
+
+test('creada: nunca en el futuro ni en cero o antes; una toma vieja conserva su hora', () => {
+  const ahora = 1800000000000;
+  const d = base();
+  d.toma.creada = ahora + 86400000; assert.equal(validarEntrada(d, ahora).toma.creada, ahora);
+  d.toma.creada = ahora; assert.equal(validarEntrada(d, ahora).toma.creada, ahora);
+  d.toma.creada = 1700000000000; assert.equal(validarEntrada(d, ahora).toma.creada, 1700000000000);
+  for (const c of [0, -5, -Infinity, Infinity, NaN, '1700000000000', null]) {
+    d.toma.creada = c; assert.equal(validarEntrada(d, ahora).toma.creada, ahora, String(c));
+  }
+});

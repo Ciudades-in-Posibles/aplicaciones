@@ -1,26 +1,36 @@
 /**
- * Núcleo de transmisorTransmitir: comprueba mesa y equipo, aplica el tope, lee la toma
- * con el LLM y escribe la señal. Recibe sus dependencias para poder probarse sin red.
+ * Núcleo de transmisorTransmitir: comprueba mesa y equipo, aplica los topes del equipo y de la
+ * mesa, lee la toma con el LLM (imagen y textos del equipo) y escribe la señal.
+ * Recibe sus dependencias para poder probarse sin red.
  */
 
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { validarEntrada, EntradaInvalida } from './entrada.js';
 import { mensajesLectura, lecturaFalsa, validarLectura } from './lectura.js';
-import { contarLectura } from './tope.js';
+import { contarEnTopes } from './tope.js';
 
 const yaExiste = (err) => err?.code === 6 || err?.code === 'already-exists' || /ALREADY_EXISTS/.test(err?.message || '');
 
+/** Aviso al agotar el tope de la mesa (propuesta: el equipo lo revisa antes de publicar). */
+export const AVISO_TOPE_MESA = 'Entre todos los equipos ya miramos mucho en esta hora. Intenten de nuevo más tarde.';
+export const AVISO_TOPE_EQUIPO = 'Este equipo llegó al tope de lecturas por hora. Intenten de nuevo más tarde.';
+
 /**
- * Reserva una lectura del tope del equipo en una transacción.
- * @returns {Promise<boolean>} false si el equipo ya agotó su hora
+ * Reserva una lectura en los topes del equipo y de la mesa, en UNA transacción que lee los dos
+ * documentos: solo cuenta si los dos lo permiten; si uno niega, ninguno se incrementa.
+ * topes/mesa puede no existir todavía: se crea en la primera lectura.
+ * @returns {Promise<null|'equipo'|'mesa'>} null si se reservó; si no, el tope que negó
  */
-async function reservarLectura(db, refEquipo, ahoraMs) {
+async function reservarLectura(db, refEquipo, refTopeMesa, ahoraMs) {
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(refEquipo);
-    const { permitido, lecturas } = contarLectura(snap.data()?.lecturas, ahoraMs);
-    if (permitido) tx.update(refEquipo, { lecturas });
-    return permitido;
+    const snapEquipo = await tx.get(refEquipo);
+    const snapTope = await tx.get(refTopeMesa);
+    const r = contarEnTopes(snapEquipo.data()?.lecturas, snapTope.exists ? snapTope.data() : undefined, ahoraMs);
+    if (!r.permitido) return r.negado;
+    tx.update(refEquipo, { lecturas: r.equipo });
+    tx.set(refTopeMesa, r.mesa);
+    return null;
   });
 }
 
@@ -47,6 +57,7 @@ export async function transmitir({ db, uid, datos, llamarLLM, lecturaFalsa: fals
   const refMesa = db.doc(`mesas/${mesa}`);
   const refEquipo = db.doc(`mesas/${mesa}/equipos/${uid}`);
   const refSenal = db.doc(`mesas/${mesa}/senales/${toma.id}`);
+  const refTopeMesa = db.doc(`mesas/${mesa}/topes/mesa`);
 
   const [snapMesa, snapEquipo] = await Promise.all([refMesa.get(), refEquipo.get()]);
   if (!snapMesa.exists) throw new HttpsError('failed-precondition', 'La mesa no existe.');
@@ -59,8 +70,10 @@ export async function transmitir({ db, uid, datos, llamarLLM, lecturaFalsa: fals
   const previa = await refSenal.get();
   if (previa.exists) return { estado: 'al-aire', descripcion: previa.data().descripcion || '' };
 
-  if (!(await reservarLectura(db, refEquipo, ahora))) {
-    throw new HttpsError('resource-exhausted', 'Este equipo llegó al tope de lecturas por hora. Intenten de nuevo más tarde.');
+  const negado = await reservarLectura(db, refEquipo, refTopeMesa, ahora);
+  if (negado) {
+    // details.tope deja que el cliente distinga los dos topes si algún día muestra avisos distintos
+    throw new HttpsError('resource-exhausted', negado === 'mesa' ? AVISO_TOPE_MESA : AVISO_TOPE_EQUIPO, { tope: negado });
   }
 
   let lectura;
@@ -69,7 +82,8 @@ export async function transmitir({ db, uid, datos, llamarLLM, lecturaFalsa: fals
   } else {
     let respuesta;
     try {
-      respuesta = await llamarLLM(mensajesLectura(canal, toma.imagen));
+      // los textos del equipo van como datos en el mensaje de usuario, nunca en el de sistema
+      respuesta = await llamarLLM(mensajesLectura(canal, toma.imagen, { nota: toma.nota, equipo }));
     } catch (err) {
       console.error('Lectura del Transmisor:', err?.message);
       throw new HttpsError('internal', 'No alcancé a leer esta toma. Intenten de nuevo.');

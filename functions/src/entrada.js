@@ -58,7 +58,9 @@ export function validarEntrada(datos, ahoraMs = Date.now()) {
   if (imagen.length >= MAX_IMAGEN) falla('La imagen es demasiado grande.');
   if (!RE_BASE64.test(imagen.slice(PREFIJO_IMAGEN.length))) falla('La imagen no está bien codificada.');
 
-  const creada = Number.isFinite(toma.creada) ? toma.creada : ahoraMs;
+  // el muro ordena por «creada»: nunca en el futuro ni en cero o antes. Una toma vieja,
+  // tomada sin red y mandada después, conserva su hora.
+  const creada = Number.isFinite(toma.creada) && toma.creada > 0 ? Math.min(toma.creada, ahoraMs) : ahoraMs;
 
   // rastro (opcional): la celda H3 del rastro de un vecino, dentro de la zona de juego
   let rastro = null;
