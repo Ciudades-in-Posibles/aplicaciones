@@ -37,7 +37,7 @@
               "value": "accelerometer=(self), bluetooth=(self), camera=(self), fullscreen=(self), geolocation=(self), gyroscope=(self), magnetometer=(self), screen-wake-lock=(self), serial=(self), display-capture=(), hid=(), microphone=(), midi=(), payment=(), usb=(), xr-spatial-tracking=()"
             },
             {
-              "key": "Content-Security-Policy-Report-Only",
+              "key": "Content-Security-Policy",
               "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://www.gstatic.com https://www.google.com; font-src 'self'; connect-src 'self' blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://us-central1-ciudades-in-posibles.cloudfunctions.net https://content-firebaseappcheck.googleapis.com https://www.google.com; frame-src https://ciudades-in-posibles.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
             }
           ]

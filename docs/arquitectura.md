@@ -111,7 +111,7 @@ Función (`transmisorTransmitir`):
 
 Cabeceras (`firebase.json` de cada repo):
 - Todos los sitios responden `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` y `Permissions-Policy`.
-- El Transmisor lleva su CSP en `Content-Security-Policy-Report-Only` (solo aviso) hasta probarla en una partida. Un origen externo nuevo (otro servicio de Google, otro servidor de teselas) se suma ahí.
+- El Transmisor lleva su CSP en `Content-Security-Policy` (firme desde dic 2026, después de una ronda de prueba en producción sin avisos en el Transmisor, el Visor y la Consola). Un origen externo nuevo (otro servicio de Google, otro servidor de teselas) se suma ahí; sin él, el navegador lo bloquea.
 
 Pruebas:
 - `test/reglas/` tiene las pruebas de `firestore.rules`. `npm run test:reglas` levanta el emulador de Firestore con el proyecto `demo-transmisor` y necesita Java. No entran en `npm test`.
