@@ -67,7 +67,6 @@ functions/                    servidor (codebase «aplicaciones»)
   index.js                    callable transmisorTransmitir; EXIGIR_APP_CHECK
   src/                        transmitir (núcleo), entrada (validación), tope (60 por equipo y 600 por mesa, por hora), lectura, canales, zona, openrouter
   test/                       node --test; .env.local con LECTURA_FALSA=1 (ignorado por git)
-baja/                         avisos de los subdominios viejos visor. y consola. (index.html y sw.js; los targets de Hosting visor y consola sirven esta carpeta)
 ```
 
 ## Comandos
@@ -78,7 +77,6 @@ baja/                         avisos de los subdominios viejos visor. y consola.
 - `npm run test:reglas`: pruebas de `firestore.rules` (`test/reglas/`) con el emulador de Firestore, proyecto `demo-transmisor`; necesita Java. No entra en `npm test`.
 - `npm run zona`: regenera la zona de los vecinos (las dos copias de `zona.js`) y el mapa dibujado del Visor (`src/visor/mapaBase.js`) desde `scripts/zona/`. Después, `npm test` aquí y en `functions/`.
 - `npm run build`, y después `npx -y firebase-tools@latest deploy --only hosting:transmisor` para publicar.
-- `npx -y firebase-tools@latest deploy --only hosting:visor,hosting:consola` para publicar los avisos de baja de los subdominios viejos (sirven `baja/`, no `dist`).
 - **Límites del cambio a una sola app** (aceptados): instalada como app, abre siempre `/` con el nombre «Transmisor»; en el computador de la Consola hay que volver a emparejar la impresora PeriPage (Web Bluetooth guarda el permiso por origen) y volver a elegir sus ajustes y la mesa, que vivían en `localStorage`; las pantallas del Visor deben escribir de nuevo el código de la mesa.
 - `npx -y firebase-tools@latest deploy --only firestore:transmisor` para publicar las reglas.
 - `npx -y firebase-tools@latest deploy --only functions:aplicaciones` para publicar la función (necesita el secreto `OPENROUTER_API_KEY` en Secret Manager).
