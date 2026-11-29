@@ -74,7 +74,7 @@ functions/                    servidor (codebase «aplicaciones»)
 - `npm test`: tests del dominio, sin red.
 - `npm run emuladores` en una terminal y `npm run dev:local` en otra: emuladores de Functions (5001), Firestore (8085) y Auth (9099). La lectura falsa vive en el servidor (`functions/.env.local`, `LECTURA_FALSA=1`), no en el cliente.
 - `npm test` dentro de `functions/`: tests del servidor.
-- `npm run test:reglas`: pruebas de `firestore.rules` (`test/reglas/`) con el emulador de Firestore, proyecto `demo-transmisor`; necesita Java. No entra en `npm test`.
+- `npm run test:reglas`: pruebas de `firestore.rules` (`test/reglas/`) con el emulador de Firestore, proyecto `demo-transmisor`; necesita Java y Node 24.12 o más (lo pide `@firebase/rules-unit-testing` 6). No entra en `npm test`.
 - `npm run zona`: regenera la zona de los vecinos (las dos copias de `zona.js`) y el mapa dibujado del Visor (`src/visor/mapaBase.js`) desde `scripts/zona/`. Después, `npm test` aquí y en `functions/`.
 - `npm run build`, y después `npx -y firebase-tools@latest deploy --only hosting:transmisor` para publicar.
 - **Límites del cambio a una sola app** (aceptados): instalada como app, abre siempre `/` con el nombre «Transmisor»; en el computador de la Consola hay que volver a emparejar la impresora PeriPage (Web Bluetooth guarda el permiso por origen) y volver a elegir sus ajustes y la mesa, que vivían en `localStorage`; las pantallas del Visor deben escribir de nuevo el código de la mesa.
