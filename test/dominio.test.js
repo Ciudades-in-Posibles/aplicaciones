@@ -4,7 +4,7 @@ import { CANALES, canalesConAbiertos, girarDial } from '../src/comun/dominio/can
 import { sacarDelAire, crearToma, encolar, ponerAlAire, rechazar, volverALocal, editarToma, codigoToma, ponerAlAireDePrueba, deshacerPrueba, senalDePrueba, asignarCanal, SIN_CANAL } from '../src/comun/dominio/toma.js';
 import { agregar, mover, quitar, sincronizar } from '../src/comun/dominio/tira.js';
 import { validarLectura, promptLectura } from '../src/comun/dominio/lectura.js';
-import { normalizarCodigo, codigoValido, llaveNombre, nombreValido, mesaAbierta, resumenMesa } from '../src/comun/dominio/mesa.js';
+import { normalizarCodigo, codigoValido, codigoAlAzar, codigoNuevoValido, MIN_CODIGO_NUEVO, ALFABETO_CODIGO, llaveNombre, nombreValido, mesaAbierta, resumenMesa } from '../src/comun/dominio/mesa.js';
 import { nuevoElemento, listos, reprogramar, aplazar, clasificarError, ESPERA_TOPE_MS } from '../src/comun/dominio/cola.js';
 
 test('nueve canales, del 1 al 9', () => {
@@ -94,6 +94,32 @@ test('código de mesa y nombre de equipo', () => {
   assert.equal(codigoValido('PARQUE27'), true);
   assert.equal(llaveNombre('  Los Sirirí  '), 'los-siriri');
   assert.equal(nombreValido('!'), false);
+});
+
+test('códigos de mesa al azar: largo, alfabeto sin ambiguos y cada uno distinto', () => {
+  assert.equal(codigoAlAzar().length, 8);
+  assert.equal(codigoAlAzar(12).length, 12);
+  assert.ok(!/[01OIL]/.test(ALFABETO_CODIGO));
+  assert.equal(new Set(ALFABETO_CODIGO).size, ALFABETO_CODIGO.length);
+  const vistos = new Set();
+  for (let i = 0; i < 500; i++) {
+    const c = codigoAlAzar();
+    assert.match(c, /^[A-HJKMNP-Z2-9]{8}$/);
+    assert.equal(normalizarCodigo(c), c);
+    assert.ok(codigoNuevoValido(c));
+    vistos.add(c);
+  }
+  assert.ok(vistos.size > 495);
+});
+
+test('códigos de mesa nuevos: de 6 a 16; las mesas viejas de 4 o 5 siguen abriéndose', () => {
+  assert.equal(MIN_CODIGO_NUEVO, 6);
+  assert.equal(codigoNuevoValido('ABCDE'), false);
+  assert.equal(codigoNuevoValido('abc-def'), true);
+  assert.equal(codigoNuevoValido('A'.repeat(16)), true);
+  assert.equal(codigoNuevoValido('A'.repeat(17)), false);
+  assert.equal(codigoValido('ABCD'), true);
+  assert.equal(codigoValido('ABCDE'), true);
 });
 
 test('la cola reintenta con espera creciente', () => {

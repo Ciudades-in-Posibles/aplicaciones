@@ -13,16 +13,17 @@ export const ETAPAS = [
   { id: 'nombres', texto: 'nombres' },
   { id: 'pantallas', texto: 'pantallas' },
   { id: 'vecinos', texto: 'vecinos' },
+  { id: 'topes', texto: 'topes' },
   { id: 'mesa', texto: 'la mesa' }
 ];
 
 /**
  * @param {string} mesa código de la mesa
- * @param {{senales: {id: string, respuestas: string[]}[], equipos: string[], nombres: string[], pantallas: string[], vecinos: string[]}} contenido
+ * @param {{senales: {id: string, respuestas: string[]}[], equipos: string[], nombres: string[], pantallas: string[], vecinos: string[], topes: string[]}} contenido
  *   los ids que hay hoy en cada colección
- * @returns {{id: string, texto: string, rutas: string[][]}[]} las siete etapas en orden; cada ruta es el camino de un documento
+ * @returns {{id: string, texto: string, rutas: string[][]}[]} las ocho etapas en orden; cada ruta es el camino de un documento
  */
-export function planDeBorrado(mesa, { senales = [], equipos = [], nombres = [], pantallas = [], vecinos = [] }) {
+export function planDeBorrado(mesa, { senales = [], equipos = [], nombres = [], pantallas = [], vecinos = [], topes = [] }) {
   const base = ['mesas', mesa];
   const rutas = {
     respuestas: senales.flatMap((s) => s.respuestas.map((r) => [...base, 'senales', s.id, 'respuestas', r])),
@@ -31,6 +32,7 @@ export function planDeBorrado(mesa, { senales = [], equipos = [], nombres = [], 
     nombres: nombres.map((id) => [...base, 'nombres', id]),
     pantallas: pantallas.map((id) => [...base, 'pantallas', id]),
     vecinos: vecinos.map((id) => [...base, 'vecinos', id]),
+    topes: topes.map((id) => [...base, 'topes', id]),
     mesa: [base]
   };
   return ETAPAS.map((e) => ({ ...e, rutas: rutas[e.id] }));

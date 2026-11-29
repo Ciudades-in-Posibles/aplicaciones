@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as red from './red/consola.js';
 import { CANALES } from '../comun/dominio/canales.js';
-import { mesaAbierta, resumenMesa } from '../comun/dominio/mesa.js';
+import { codigoAlAzar, mesaAbierta, resumenMesa } from '../comun/dominio/mesa.js';
 import Confirmar from '../comun/Confirmar.jsx';
 import Cartas from './Cartas.jsx';
 import { TermicaSenal, TermicaQR } from './impresora/Termica.jsx';
@@ -65,15 +65,20 @@ function Wordmark() {
 }
 
 function NuevaMesa({ alCrear, alCancelar }) {
-  const [codigo, setCodigo] = useState('');
+  const [codigo, setCodigo] = useState(() => codigoAlAzar());
   const [nombre, setNombre] = useState('');
   const [error, setError] = useState('');
   return (
     <form className="nueva" onSubmit={async (e) => {
       e.preventDefault(); setError('');
-      try { await alCrear(codigo, nombre); } catch (err) { setError(err.message); }
+      try { await alCrear(codigo, nombre); setCodigo(codigoAlAzar()); setNombre(''); } catch (err) { setError(err.message); }
     }}>
-      <div className="campo"><label htmlFor="nc">Código</label><input id="nc" autoCapitalize="characters" value={codigo} onChange={(e) => setCodigo(e.target.value)} required /></div>
+      <div className="campo"><label htmlFor="nc">Código</label>
+        <div className="fila-campo">
+          <input id="nc" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={codigo} onChange={(e) => setCodigo(e.target.value)} required />
+          <button className="btn sec peq" type="button" onClick={() => setCodigo(codigoAlAzar())}>Otro código</button>
+        </div>
+      </div>
       <div className="campo"><label htmlFor="nn">Nombre</label><input id="nn" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Parque Nacional · 13 nov" /></div>
       {error && <p className="aviso mal">{error}</p>}
       <div className="acciones"><button className="btn aire" type="submit">Crear mesa</button>{alCancelar && <button className="btn sec" type="button" onClick={alCancelar}>Cancelar</button>}</div>

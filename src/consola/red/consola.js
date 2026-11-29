@@ -10,7 +10,7 @@ import {
 import { comprobarClave, limpiarDigitos } from '../../comun/dominio/maletin.js';
 import { auth, db } from './firebase.js';
 import * as muro from '../../comun/red/muro.js';
-import { normalizarCodigo, codigoValido, MAX_NOMBRE_MESA } from '../../comun/dominio/mesa.js';
+import { normalizarCodigo, codigoNuevoValido, MAX_NOMBRE_MESA } from '../../comun/dominio/mesa.js';
 import { borrarMesaEn } from './borrar.js';
 
 import { datosDeVecino } from '../../comun/dominio/andares.js';
@@ -52,7 +52,7 @@ const limpiarNombreMesa = (n) => String(n || '').trim().replace(/\s+/g, ' ').sli
 
 export async function crearMesa(codigoEscrito, nombre) {
   const codigo = normalizarCodigo(codigoEscrito);
-  if (!codigoValido(codigo)) throw new Error('El código va de 4 a 16 letras o números.');
+  if (!codigoNuevoValido(codigo)) throw new Error('El código de una mesa nueva va de 6 a 16 letras o números.');
   const ref = doc(db, 'mesas', codigo);
   if ((await getDoc(ref)).exists()) throw new Error('Ya hay una mesa con ese código.');
   await setDoc(ref, { nombre: limpiarNombreMesa(nombre) || codigo, abierta: true, creada: serverTimestamp() });

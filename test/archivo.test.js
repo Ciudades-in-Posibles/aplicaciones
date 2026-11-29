@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOM, COLUMNAS, nombreSeguro, filaCsv, csvDe, aIso, carpetaDeCanal, rutasDeTomas, respuestasEnTexto, filasDelCsv,
+  BOM, COLUMNAS, nombreSeguro, neutralizarFormula, filaCsv, csvDe, aIso, carpetaDeCanal, rutasDeTomas, respuestasEnTexto, filasDelCsv,
   dataUrlABytes, nombreDelZip, fechaLarga, textoLeeme, fechaCorta, textoDeCarta, enHojas
 } from '../src/comun/dominio/archivo.js';
 import { planDeBorrado, enLotes, textoDeAvance, ETAPAS, MAX_LOTE } from '../src/comun/dominio/borrado.js';
@@ -22,6 +22,38 @@ test('filaCsv: comillas, comas y saltos de línea quedan dentro del valor', () =
   assert.equal(filaCsv(['uno, dos']), '"uno, dos"');
   assert.equal(filaCsv(['línea 1\nlínea 2']), '"línea 1\nlínea 2"');
   assert.equal(filaCsv([null, undefined, 0]), '"","","0"');
+});
+
+test('CSV: las celdas que una hoja de cálculo tomaría por fórmula llevan un apóstrofo delante', () => {
+  assert.equal(filaCsv(['=HYPERLINK("http://x.co","clic")']), '"\'=HYPERLINK(""http://x.co"",""clic"")"');
+  assert.equal(filaCsv(['-2+3']), '"\'-2+3"');
+  assert.equal(filaCsv(['+1']), '"\'+1"');
+  assert.equal(filaCsv(['@SUM(A1)']), '"\'@SUM(A1)"');
+  assert.equal(filaCsv(['\t=1+1']), '"\'\t=1+1"');
+  assert.equal(filaCsv(['\r=1+1']), '"\'\r=1+1"');
+  // con espacios antes también: algunas hojas los recortan al evaluar
+  assert.equal(filaCsv(['  =1+1']), '"\'  =1+1"');
+  // lo normal no cambia: ni el medio del texto, ni los números, ni las fechas ni las rutas
+  assert.equal(filaCsv(['Musgo en la grieta']), '"Musgo en la grieta"');
+  assert.equal(filaCsv(['una nota = rara - con + signos @ dentro']), '"una nota = rara - con + signos @ dentro"');
+  assert.equal(filaCsv(['T-04', '2026-11-04T15:30:00.000Z', 'tomas/3-grieta/t-04-x.jpg']), '"T-04","2026-11-04T15:30:00.000Z","tomas/3-grieta/t-04-x.jpg"');
+  assert.equal(filaCsv([-3, 0, 7]), '"-3","0","7"');
+  assert.equal(neutralizarFormula(5), 5);
+  assert.equal(neutralizarFormula(null), null);
+  assert.equal(neutralizarFormula(''), '');
+});
+
+test('CSV: filasDelCsv neutraliza el texto de los equipos y deja el canal numérico', () => {
+  const s = senal({ nota: '=HYPERLINK("http://x.co")', equipo: '+Sol', canalNombre: '@mi canal', lente: '-lente' });
+  const csv = csvDe(filasDelCsv('PRUEBA1', [s], rutasDeTomas([s]), { s1: [{ equipo: '=A', texto: 'sí', hora: '2026-11-04T16:00:00Z' }] }));
+  const celdas = csv.split('\r\n')[1];
+  assert.ok(celdas.includes('"\'=HYPERLINK(""http://x.co"")"'));
+  assert.ok(celdas.includes('"\'+Sol"') && celdas.includes('"\'@mi canal"') && celdas.includes('"\'-lente"'));
+  assert.ok(celdas.includes(',"3",'), 'el canal sigue siendo 3');
+  // la respuesta heredada empieza con el nombre del equipo: «=A: sí»
+  assert.ok(celdas.includes('"\'=A: sí"'));
+  // el encabezado no cambia
+  assert.equal(csv.slice(1).split('\r\n')[0], COLUMNAS.map((c) => `"${c}"`).join(','));
 });
 
 test('csvDe: BOM al principio, coma como separador y \\r\\n entre filas', () => {
@@ -108,9 +140,9 @@ test('carta impresa: fecha, texto y hojas de seis', () => {
 test('borrar mesa: el plan va en orden y con la ruta de cada documento', () => {
   const plan = planDeBorrado('PRUEBA1', {
     senales: [{ id: 's1', respuestas: ['r1', 'r2'] }, { id: 's2', respuestas: [] }],
-    equipos: ['u1'], nombres: ['parque'], pantallas: ['p1'], vecinos: ['v1']
+    equipos: ['u1'], nombres: ['parque'], pantallas: ['p1'], vecinos: ['v1'], topes: ['mesa']
   });
-  assert.deepEqual(plan.map((e) => e.id), ['respuestas', 'senales', 'equipos', 'nombres', 'pantallas', 'vecinos', 'mesa']);
+  assert.deepEqual(plan.map((e) => e.id), ['respuestas', 'senales', 'equipos', 'nombres', 'pantallas', 'vecinos', 'topes', 'mesa']);
   assert.deepEqual(plan.map((e) => e.id), ETAPAS.map((e) => e.id));
   assert.deepEqual(plan[0].rutas, [['mesas', 'PRUEBA1', 'senales', 's1', 'respuestas', 'r1'], ['mesas', 'PRUEBA1', 'senales', 's1', 'respuestas', 'r2']]);
   assert.deepEqual(plan[1].rutas, [['mesas', 'PRUEBA1', 'senales', 's1'], ['mesas', 'PRUEBA1', 'senales', 's2']]);
@@ -118,12 +150,13 @@ test('borrar mesa: el plan va en orden y con la ruta de cada documento', () => {
   assert.deepEqual(plan[3].rutas, [['mesas', 'PRUEBA1', 'nombres', 'parque']]);
   assert.deepEqual(plan[4].rutas, [['mesas', 'PRUEBA1', 'pantallas', 'p1']]);
   assert.deepEqual(plan[5].rutas, [['mesas', 'PRUEBA1', 'vecinos', 'v1']]);
-  assert.deepEqual(plan[6].rutas, [['mesas', 'PRUEBA1']]);
+  assert.deepEqual(plan[6].rutas, [['mesas', 'PRUEBA1', 'topes', 'mesa']]);
+  assert.deepEqual(plan[7].rutas, [['mesas', 'PRUEBA1']]);
 });
 
 test('borrar mesa: una mesa vacía solo borra la mesa', () => {
   const plan = planDeBorrado('X', {});
-  assert.deepEqual(plan.map((e) => e.rutas.length), [0, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(plan.map((e) => e.rutas.length), [0, 0, 0, 0, 0, 0, 0, 1]);
 });
 
 test('borrar mesa: lotes de a lo sumo 450', () => {

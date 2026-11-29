@@ -14,6 +14,34 @@ export function codigoValido(codigo) {
   return c.length >= 4 && c.length <= 16;
 }
 
+/** Las mesas nuevas piden de 6 a 16 caracteres; las que ya existen (4 o 5) siguen abriéndose con `codigoValido`. */
+export const MIN_CODIGO_NUEVO = 6;
+
+export function codigoNuevoValido(codigo) {
+  const c = normalizarCodigo(codigo);
+  return c.length >= MIN_CODIGO_NUEVO && c.length <= 16;
+}
+
+/** Mayúsculas y dígitos sin los que se confunden al dictarlos o leerlos: sin 0, O, 1, I ni L (31 caracteres). */
+export const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/**
+ * Un código de mesa al azar, con `crypto.getRandomValues` y sin sesgo de módulo
+ * (se descartan los bytes que caen en el resto que no completa una vuelta del alfabeto).
+ */
+export function codigoAlAzar(largo = 8) {
+  const n = ALFABETO_CODIGO.length;
+  const tope = 256 - (256 % n);
+  let c = '';
+  while (c.length < largo) {
+    const bytes = crypto.getRandomValues(new Uint8Array(largo * 2));
+    for (const b of bytes) {
+      if (b < tope && c.length < largo) c += ALFABETO_CODIGO[b % n];
+    }
+  }
+  return c;
+}
+
 export const TRANSMISOR = 'https://transmisor.ciudadesinposibles.net';
 
 /** El enlace que abre el Transmisor con el código de la mesa ya puesto (va en el QR de la mesa). */

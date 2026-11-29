@@ -22,9 +22,17 @@ export function nombreSeguro(texto, respaldo = 'sin-nombre') {
   return limpio || respaldo;
 }
 
-/** Una fila CSV con comillas dobles en cada valor (las comillas internas se duplican). */
+/**
+ * Una celda de texto que una hoja de cálculo podría tomar por fórmula (empieza con =, +, - o @, con o
+ * sin espacios antes, o con tabulador o retorno de carro) lleva un apóstrofo delante. Los números no cambian.
+ */
+export function neutralizarFormula(valor) {
+  return typeof valor === 'string' && /^(?:\s*[=+\-@]|[\t\r])/.test(valor) ? `'${valor}` : valor;
+}
+
+/** Una fila CSV con comillas dobles en cada valor (las comillas internas se duplican) y las fórmulas neutralizadas. */
 export function filaCsv(valores) {
-  return valores.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+  return valores.map((v) => `"${String(neutralizarFormula(v) ?? '').replace(/"/g, '""')}"`).join(',');
 }
 
 /** El CSV completo: BOM para que las hojas de cálculo lean bien las tildes, y saltos \r\n. */
