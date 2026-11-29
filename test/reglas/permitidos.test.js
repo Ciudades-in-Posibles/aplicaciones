@@ -215,6 +215,30 @@ describe('Pantalla', () => {
     await permitido(getDocs(collection(db, 'mesas', 'VIEJ', 'senales')));
   });
 
+  test('no se une a una mesa cerrada; la que se unió abierta sigue leyendo al cerrarse', async () => {
+    const db = anonima(env, 'proyector-antes');
+    await permitido(unirPantalla(db, 'proyector-antes', 'ABIERTA'));
+    await permitido(updateDoc(doc(consola(env), 'mesas', 'ABIERTA'), { abierta: false }));
+    // al recargar: lee su registro, la mesa y las señales, y no vuelve a escribir
+    await permitido(getDoc(doc(db, 'mesas', 'ABIERTA', 'pantallas', 'proyector-antes')));
+    await permitido(getDoc(doc(db, 'mesas', 'ABIERTA')));
+    for (const sub of ['senales', 'vecinos', 'equipos']) await permitido(getDocs(collection(db, 'mesas', 'ABIERTA', sub)));
+    // una pantalla nueva ya no entra, ni en esa mesa ni en la que estaba cerrada desde antes
+    const tarde = anonima(env, 'proyector-tarde');
+    await negado(unirPantalla(tarde, 'proyector-tarde', 'ABIERTA'));
+    await negado(unirPantalla(tarde, 'proyector-tarde', 'CERRADA'));
+    await negado(getDocs(collection(tarde, 'mesas', 'ABIERTA', 'senales')));
+  });
+
+  test('se une a una mesa sin el campo «abierta»', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'mesas', 'SINCAMPO'), { nombre: 'Sin campo', creada: serverTimestamp() }));
+    const db = anonima(env, 'proyector-sin-campo');
+    await permitido(unirPantalla(db, 'proyector-sin-campo', 'SINCAMPO'));
+    await permitido(getDoc(doc(db, 'mesas', 'SINCAMPO')));
+    await permitido(getDocs(collection(db, 'mesas', 'SINCAMPO', 'senales')));
+  });
+
   test('no se une con la pantalla de otra sesión ni con campos de más', async () => {
     const db = anonima(env, 'proyector-2');
     await negado(unirPantalla(db, 'otra-sesion', 'ABIERTA'));

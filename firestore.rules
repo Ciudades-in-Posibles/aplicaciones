@@ -103,9 +103,11 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      // Una mesa cerrada no admite pantallas nuevas; las que se unieron con la mesa abierta siguen leyendo.
       match /pantallas/{uid} {
         allow create: if autenticado() && request.auth.uid == uid
           && exists(/databases/$(database)/documents/mesas/$(mesa))
+          && abierta(mesa)
           && request.resource.data.keys().hasOnly(['creada'])
           && request.resource.data.keys().hasAll(['creada'])
           && request.resource.data.creada == request.time;

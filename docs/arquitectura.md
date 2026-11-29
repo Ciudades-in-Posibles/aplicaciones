@@ -90,15 +90,16 @@ Las reglas (`firestore.rules`):
 - Solo los equipos y las pantallas de la mesa leen. Los vecinos los crean, cambian y borran solo la Consola.
 - Las señales las escribe solo el servidor (Admin SDK); las reglas no dejan crearlas desde el cliente. Nadie las edita.
 - El código de mesa se pide por id; solo la Consola lista las mesas.
-- Con `abierta: false` no se unen equipos nuevos ni se crean señales o respuestas, pero lo que ya está al aire se sigue viendo. Si falta el campo, la mesa cuenta como abierta.
+- Con `abierta: false` no se unen equipos ni pantallas nuevas, ni se crean señales o respuestas, pero lo que ya está al aire se sigue viendo en los equipos y las pantallas que ya estaban. Si falta el campo, la mesa cuenta como abierta.
 - La Consola (`esConsola()`: correo verificado que esté en el campo `correos` del documento `admin/consola`, que ningún cliente lee) crea mesas, cambia `nombre` y `abierta`, lista equipos, nombres, pantallas y topes, y borra señales, respuestas, equipos, nombres y topes. «Borrar mesa» quita también la mesa, al final.
 
 ## Seguridad
 
-El código de la mesa es la única llave: quien lo tiene se une como equipo (si la mesa está abierta) o como pantalla, y lee equipos, vecinos y señales. Por eso el código de una mesa nueva tiene de 6 a 16 letras mayúsculas o dígitos, y la Consola propone uno de 8 caracteres al azar (sin 0, O, 1, I ni L), que se puede cambiar. Las mesas de 4 o 5 caracteres que ya existen siguen sirviendo para todo lo demás.
+El código de la mesa es la única llave: quien lo tiene se une como equipo o como pantalla (si la mesa está abierta), y lee equipos, vecinos y señales. Por eso el código de una mesa nueva tiene de 6 a 16 letras mayúsculas o dígitos, y la Consola propone uno de 8 caracteres al azar (sin 0, O, 1, I ni L), que se puede cambiar. Las mesas de 4 o 5 caracteres que ya existen siguen sirviendo para todo lo demás.
 
 Reglas (`firestore.rules`):
 - Una pantalla (`mesas/{mesa}/pantallas/{uid}`) solo se crea si la mesa existe, y su `creada` es la hora del servidor.
+- Una mesa cerrada no admite pantallas nuevas (Visor o maletín); las que se unieron con la mesa abierta siguen leyendo, también al recargar.
 - Una llave de `nombres` cumple `^[a-z0-9-]{2,40}$` y solo se crea junto con el equipo de esa misma sesión: queda una llave por sesión.
 - Un equipo se crea con nombre de 2 a 32 caracteres, `llave` de texto y `creado` con la hora del servidor.
 - `mesas/{mesa}/topes` lo escribe solo la función; la Consola lo lee y lo borra.
@@ -117,7 +118,6 @@ Pruebas:
 - `test/reglas/` tiene las pruebas de `firestore.rules`. `npm run test:reglas` levanta el emulador de Firestore con el proyecto `demo-transmisor` y necesita Java. No entran en `npm test`.
 
 Aceptado, sin arreglar:
-- Una pantalla puede unirse a una mesa cerrada y leerla.
 - `get` de `mesas/{código}` responde a cualquier sesión (el cliente lo necesita), así que los códigos cortos viejos se pueden adivinar.
 - El nombre visible de un equipo puede repetir el de otro si usa otra llave.
 

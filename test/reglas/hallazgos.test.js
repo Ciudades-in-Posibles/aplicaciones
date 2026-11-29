@@ -40,12 +40,14 @@ test('M1a: «creada» de cualquier tipo', async () => {
     () => setDoc(doc(db3, 'mesas/ABIERTA/pantallas/pantalla-3'), { creada: 7 }));
 });
 
-test('M1b: una pantalla de una mesa cerrada lee todo (el encargo no lo cierra)', async () => {
+// Cerrado por decisión de MangleRojo: una mesa cerrada no admite pantallas nuevas. Las que
+// se unieron con la mesa abierta siguen leyendo (ver «Pantalla» en permitidos.test.js).
+test('M1b: una pantalla nueva no se une a una mesa cerrada ni la lee', async () => {
   const db = anonima(env, 'pantalla-4');
-  await caso('M1b · crear pantalla en CERRADA', { antes: 'permitido', ahora: 'permitido' },
+  await caso('M1b · crear pantalla en CERRADA', { antes: 'permitido', ahora: 'negado' },
     () => setDoc(doc(db, 'mesas/CERRADA/pantallas/pantalla-4'), { creada: serverTimestamp() }));
   for (const sub of ['equipos', 'vecinos', 'senales']) {
-    await caso(`M1b · leer CERRADA/${sub}`, { antes: 'permitido', ahora: 'permitido' },
+    await caso(`M1b · leer CERRADA/${sub}`, { antes: 'permitido', ahora: 'negado' },
       () => getDocs(collection(db, `mesas/CERRADA/${sub}`)));
   }
 });

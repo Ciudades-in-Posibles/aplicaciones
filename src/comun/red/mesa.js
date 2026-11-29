@@ -20,10 +20,6 @@ async function leerMesa(codigo) {
   return snap?.exists() ? snap.data() : null;
 }
 
-async function mesaExiste(codigo) {
-  return Boolean(await leerMesa(codigo));
-}
-
 /**
  * @returns {Promise<{mesa: string, uid: string, nombre: string}>}
  */
@@ -73,15 +69,20 @@ export async function estadoEnMesa(mesa) {
   return mesaAbierta(datos) ? 'ok' : 'cerrada';
 }
 
-/** La pantalla de proyección se une sin nombre de equipo. */
+/**
+ * La pantalla de proyección (Visor o maletín) se une sin nombre de equipo. Una mesa cerrada no admite
+ * pantallas nuevas; la que se unió con la mesa abierta sigue entrando, también al recargar.
+ */
 export async function unirPantalla(codigoEscrito) {
   const mesa = normalizarCodigo(codigoEscrito);
   if (!codigoValido(mesa)) throw new Error('Ese código de mesa no tiene la forma de siempre.');
   const user = await asegurarSesion();
-  if (!(await mesaExiste(mesa))) throw new Error('No encuentro esa mesa.');
+  const datos = await leerMesa(mesa);
+  if (!datos) throw new Error('No encuentro esa mesa.');
   // si esta pantalla ya proyectó esta mesa, su registro sigue ahí y las reglas no dejan reescribirlo
   const ref = doc(db, 'mesas', mesa, 'pantallas', user.uid);
   if (!(await getDoc(ref)).exists()) {
+    if (!mesaAbierta(datos)) throw new Error('La mesa está cerrada.');
     // dos uniones a la vez (p. ej. al recargar): la segunda escritura cuenta como edición y se niega
     await setDoc(ref, { creada: serverTimestamp() }).catch(async (err) => {
       if (!(await getDoc(ref)).exists()) throw err;
