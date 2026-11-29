@@ -9,7 +9,7 @@ import { httpsCallable } from 'firebase/functions';
 import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, functions } from '../../comun/red/firebase.js';
 import { asegurarSesion, estadoEnMesa } from '../../comun/red/mesa.js';
-import { listos, reprogramar, aplazar, clasificarError, ESPERA_CERRADA_MS, ESPERA_TOPE_MS } from '../../comun/dominio/cola.js';
+import { listos, reprogramar, aplazar, clasificarError, topeDeError, ESPERA_CERRADA_MS, ESPERA_TOPE_MS } from '../../comun/dominio/cola.js';
 import { ponerAlAire, rechazar } from '../../comun/dominio/toma.js';
 import * as local from '../local/db.js';
 
@@ -24,7 +24,7 @@ function esErrorDeRed(err) {
 
 async function enviarSenal(elemento, contexto) {
   const toma = await local.leerToma(elemento.ref);
-  if (!toma || toma.estado !== 'en-cola') return 'descartar';
+  if (!toma || toma.estado !== 'en-cola') return { resultado: 'descartar' };
   const canal = contexto.canales.find((c) => c.n === toma.canal);
   // el servidor decide el nombre y la lente de los canales fijos; los dos abiertos los escribe el equipo
   const abierto = canal.abierto ? { nombre: canal.nombre, lente: canal.lente } : undefined;
@@ -38,13 +38,15 @@ async function enviarSenal(elemento, contexto) {
     }
   });
   if (res.data?.estado === 'rechazada') {
-    await local.guardarToma(rechazar(toma, res.data.motivo || 'Esta toma no sale al aire. Probemos con otra.'));
-    return 'rechazada';
+    // el motivo del servidor se guarda en la toma (la mesa de edición lo muestra) y viaja en el evento
+    const motivo = res.data.motivo || 'Esta toma no sale al aire. Probemos con otra.';
+    await local.guardarToma(rechazar(toma, motivo));
+    return { resultado: 'rechazada', motivo: res.data.motivo || '' };
   }
   // una lectura previa de versiones anteriores ya no se usa
   const { lecturaPrevia, ...sinPrevia } = toma;
   await local.guardarToma(ponerAlAire(sinPrevia, { descripcion: res.data?.descripcion || '' }));
-  return 'al-aire';
+  return { resultado: 'al-aire' };
 }
 
 /**
@@ -73,9 +75,11 @@ async function dejarRechazada(elemento, motivo) {
 
 /**
  * @param {{mesa: string, uid: string, equipo: string, canales: object[]}} contexto
- * @param {(evento: {tipo: string, ref: string, resultado?: string, error?: string}) => void} avisar
+ * @param {(evento: {tipo: string, ref: string, resultado?: string, motivo?: string, tope?: string, error?: string}) => void} avisar
+ *   resultado: 'al-aire', 'rechazada' (con `motivo`, el del servidor; puede venir vacío) o 'descartar';
  *   error: 'espera' (sin red o el servidor no pudo), 'cerrada' (la mesa está cerrada),
- *   'fuera' (el equipo ya no está en la mesa), 'tope' (llegó al tope de lecturas por hora),
+ *   'fuera' (el equipo ya no está en la mesa), 'tope' (llegó al tope de lecturas por hora; `tope` dice si es de la 'mesa' o del 'equipo'),
+ *   'sin-verificar' (el servidor no pudo verificar el teléfono: App Check),
  *   'no-aceptada' (el servidor no aceptó la toma)
  */
 export async function procesarCola(contexto, avisar = () => {}) {
@@ -91,16 +95,22 @@ export async function procesarCola(contexto, avisar = () => {}) {
       // un elemento viejo de otro tipo (las respuestas ya no existen) se descarta
       if (e.tipo !== 'senal') { await local.sacarDeCola(e.id); continue; }
       try {
-        const resultado = await enviarSenal(e, contexto);
+        const { resultado, motivo } = await enviarSenal(e, contexto);
         await local.sacarDeCola(e.id);
-        avisar({ tipo: e.tipo, ref: e.ref, resultado });
+        avisar({ tipo: e.tipo, ref: e.ref, resultado, ...(motivo !== undefined && { motivo }) });
       } catch (err) {
         console.warn('Cola de salida:', err);
         const clase = clasificarError(err);
         if (clase === 'tope') {
-          // el tope es del equipo: todo lo que sigue en esta vuelta toparía igual
+          // el tope (del equipo o de la mesa) vale para todo lo que sigue en esta vuelta
           for (const otro of pendientes.slice(i)) if (otro.tipo === 'senal') await local.guardarEnCola(aplazar(otro, Date.now(), ESPERA_TOPE_MS));
-          avisar({ tipo: e.tipo, ref: e.ref, error: 'tope' });
+          avisar({ tipo: e.tipo, ref: e.ref, error: 'tope', tope: topeDeError(err) });
+          return;
+        }
+        if (clase === 'sin-verificar') {
+          // App Check: las demás tomas fallarían igual, así que se reintenta este elemento y se corta la vuelta
+          await local.guardarEnCola(reprogramar(e, Date.now()));
+          avisar({ tipo: e.tipo, ref: e.ref, error: 'sin-verificar' });
           return;
         }
         if (clase === 'invalida') {

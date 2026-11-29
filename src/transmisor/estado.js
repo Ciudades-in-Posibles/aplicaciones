@@ -7,7 +7,7 @@ import * as local from './local/db.js';
 import { canalesConAbiertos } from '../comun/dominio/canales.js';
 import { crearToma, editarToma, encolar, sacarDeCola as tomaFueraDeCola, volverALocal, deshacerPrueba, senalDePrueba, asignarCanal, sacarDelAire as tomaFueraDelAire } from '../comun/dominio/toma.js';
 import { agregar, quitar, mover, sincronizar } from '../comun/dominio/tira.js';
-import { nuevoElemento } from '../comun/dominio/cola.js';
+import { nuevoElemento, textoDeRechazo, textoDeTope, ESPERA_AVISO_MS, TEXTO_SIN_VERIFICAR } from '../comun/dominio/cola.js';
 import { iniciarAppCheck } from './appcheck.js';
 import { VECINOS_DE_PRUEBA } from '../comun/dominio/andares.js';
 
@@ -96,21 +96,26 @@ export function useJuego() {
   // Procesar la cola: al volver la señal, al cambiar algo y cada 15 s
   const avisoCerrada = useRef(0);
   const avisoTope = useRef(0);
+  const avisoSinVerificar = useRef(0);
   const procesar = useCallback(async () => {
     if (!ctxRef.current || !navigator.onLine) return;
     const { procesarCola } = await red();
     let fuera = false;
     await procesarCola(ctxRef.current, (e) => {
-      if (e.resultado === 'rechazada') setAviso({ mal: true, texto: 'Una toma no salió al aire: aparece alguien o algo que no va. Quedó en la mesa para cambiarla.' });
+      if (e.resultado === 'rechazada') setAviso({ mal: true, texto: textoDeRechazo(e.motivo) });
       if (e.resultado === 'al-aire') setAviso({ texto: 'Una toma salió al aire.' });
       if (e.error === 'fuera') fuera = true;
       if (e.error === 'cerrada' && Date.now() - avisoCerrada.current > 5 * 60000) {
         avisoCerrada.current = Date.now();
         setAviso({ mal: true, texto: 'La mesa está cerrada por ahora. Lo que mandaron sale cuando la abran.' });
       }
-      if (e.error === 'tope' && Date.now() - avisoTope.current > 5 * 60000) {
+      if (e.error === 'tope' && Date.now() - avisoTope.current > ESPERA_AVISO_MS) {
         avisoTope.current = Date.now();
-        setAviso({ mal: true, texto: 'Llegaron al tope de tomas por hora. Se mandan solas más tarde.' });
+        setAviso({ mal: true, texto: textoDeTope(e.tope) });
+      }
+      if (e.error === 'sin-verificar' && Date.now() - avisoSinVerificar.current > ESPERA_AVISO_MS) {
+        avisoSinVerificar.current = Date.now();
+        setAviso({ mal: true, texto: TEXTO_SIN_VERIFICAR });
       }
       if (e.error === 'no-aceptada') {
         setAviso({ mal: true, texto: 'La mesa no aceptó una toma. Quedó en la mesa de edición.' });

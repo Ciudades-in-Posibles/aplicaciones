@@ -5,7 +5,7 @@ import { sacarDelAire, crearToma, encolar, ponerAlAire, rechazar, volverALocal, 
 import { agregar, mover, quitar, sincronizar } from '../src/comun/dominio/tira.js';
 import { validarLectura, promptLectura } from '../src/comun/dominio/lectura.js';
 import { normalizarCodigo, codigoValido, codigoAlAzar, codigoNuevoValido, MIN_CODIGO_NUEVO, ALFABETO_CODIGO, llaveNombre, nombreValido, mesaAbierta, resumenMesa } from '../src/comun/dominio/mesa.js';
-import { nuevoElemento, listos, reprogramar, aplazar, clasificarError, ESPERA_TOPE_MS } from '../src/comun/dominio/cola.js';
+import { nuevoElemento, listos, reprogramar, aplazar, clasificarError, topeDeError, textoDeRechazo, textoDeTope, ESPERA_TOPE_MS, ESPERA_AVISO_MS, TEXTO_RECHAZO_SIN_MOTIVO, TEXTO_TOPE_MESA, TEXTO_TOPE_EQUIPO, TEXTO_SIN_VERIFICAR } from '../src/comun/dominio/cola.js';
 
 test('nueve canales, del 1 al 9', () => {
   assert.equal(CANALES.length, 9);
@@ -214,4 +214,36 @@ test('los errores de la callable se clasifican por su código', () => {
     assert.equal(clasificarError({ code: c }), 'reintentar');
   }
   assert.equal(clasificarError(null), 'reintentar');
+});
+
+test('unauthenticated (App Check) es una clase aparte, con o sin el prefijo functions/', () => {
+  assert.equal(clasificarError({ code: 'functions/unauthenticated' }), 'sin-verificar');
+  assert.equal(clasificarError({ code: 'unauthenticated' }), 'sin-verificar');
+  // lo demás no cambia
+  assert.equal(clasificarError({ code: 'functions/resource-exhausted' }), 'tope');
+  assert.equal(clasificarError({ code: 'functions/permission-denied' }), 'revisar-mesa');
+  assert.equal(clasificarError({ code: 'functions/not-found' }), 'reintentar');
+  assert.equal(clasificarError({ code: 'functions/unavailable' }), 'reintentar');
+});
+
+test('el tope es de la mesa solo si el servidor lo dice', () => {
+  assert.equal(topeDeError({ code: 'functions/resource-exhausted', details: { tope: 'mesa' } }), 'mesa');
+  assert.equal(topeDeError({ code: 'functions/resource-exhausted', details: { tope: 'equipo' } }), 'equipo');
+  assert.equal(topeDeError({ code: 'functions/resource-exhausted', details: {} }), 'equipo');
+  assert.equal(topeDeError({ code: 'functions/resource-exhausted', details: null }), 'equipo');
+  assert.equal(topeDeError({ code: 'functions/resource-exhausted' }), 'equipo');
+  assert.equal(topeDeError(null), 'equipo');
+});
+
+test('los avisos de la cola usan el texto acordado', () => {
+  const motivo = 'Aquí aparece alguien. Probemos otra toma donde solo esté la ciudad.';
+  assert.equal(textoDeRechazo(motivo), motivo);
+  for (const vacio of [undefined, null, '', '   ', 3]) assert.equal(textoDeRechazo(vacio), TEXTO_RECHAZO_SIN_MOTIVO);
+  assert.equal(TEXTO_RECHAZO_SIN_MOTIVO, 'La toma no sale al aire porque presenta información personal.');
+  assert.equal(textoDeTope('mesa'), TEXTO_TOPE_MESA);
+  assert.equal(TEXTO_TOPE_MESA, 'Se sobrepasó el límite de visualizaciones por hora.');
+  for (const t of ['equipo', undefined, null, 'otro']) assert.equal(textoDeTope(t), TEXTO_TOPE_EQUIPO);
+  assert.equal(TEXTO_TOPE_EQUIPO, 'Llegaron al tope de tomas por hora. Se mandan solas más tarde.');
+  assert.equal(TEXTO_SIN_VERIFICAR, 'No se pudo verificar este teléfono. Recargar la aplicación.');
+  assert.equal(ESPERA_AVISO_MS, 5 * 60 * 1000);
 });

@@ -35,9 +35,10 @@ export function aplazar(elemento, ahora, esperaMs) {
 
 /**
  * Qué hacer con el error de una señal. Los errores de la callable llegan como «functions/<código>».
- * @returns {'tope'|'revisar-mesa'|'invalida'|'reintentar'}
- *   tope: el equipo llegó al tope de lecturas por hora; revisar-mesa: la mesa o el equipo
+ * @returns {'tope'|'revisar-mesa'|'invalida'|'sin-verificar'|'reintentar'}
+ *   tope: se llegó al tope de lecturas por hora (del equipo o de la mesa); revisar-mesa: la mesa o el equipo
  *   no están en orden (cerrada, fuera); invalida: la toma no la acepta el servidor;
+ *   sin-verificar: el servidor no pudo verificar el teléfono (App Check; la sesión ya estaba abierta);
  *   reintentar: red o servidor, con espera creciente.
  */
 export function clasificarError(err) {
@@ -45,5 +46,29 @@ export function clasificarError(err) {
   if (codigo === 'resource-exhausted') return 'tope';
   if (codigo === 'permission-denied' || codigo === 'failed-precondition') return 'revisar-mesa';
   if (codigo === 'invalid-argument') return 'invalida';
+  if (codigo === 'unauthenticated') return 'sin-verificar';
   return 'reintentar';
+}
+
+/** De quién es el tope que el servidor avisa en `details.tope`: 'mesa' o 'equipo' (por omisión, el del equipo). */
+export function topeDeError(err) {
+  return err?.details?.tope === 'mesa' ? 'mesa' : 'equipo';
+}
+
+/** Cada cuánto, como mucho, se repite un mismo aviso de tope o de teléfono sin verificar. */
+export const ESPERA_AVISO_MS = 5 * 60 * 1000;
+
+export const TEXTO_RECHAZO_SIN_MOTIVO = 'La toma no sale al aire porque presenta información personal.';
+export const TEXTO_TOPE_MESA = 'Se sobrepasó el límite de visualizaciones por hora.';
+export const TEXTO_TOPE_EQUIPO = 'Llegaron al tope de tomas por hora. Se mandan solas más tarde.';
+export const TEXTO_SIN_VERIFICAR = 'No se pudo verificar este teléfono. Recargar la aplicación.';
+
+/** Aviso de una toma rechazada: el motivo del servidor tal cual; sin motivo, el texto de siempre. */
+export function textoDeRechazo(motivo) {
+  return typeof motivo === 'string' && motivo.trim() ? motivo : TEXTO_RECHAZO_SIN_MOTIVO;
+}
+
+/** Aviso de tope según quién lo alcanzó ('mesa' o, por omisión, el equipo). */
+export function textoDeTope(tope) {
+  return tope === 'mesa' ? TEXTO_TOPE_MESA : TEXTO_TOPE_EQUIPO;
 }
