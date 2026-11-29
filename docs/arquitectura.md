@@ -9,7 +9,7 @@
 - `src/comun/`: lo compartido. `dominio/` (lógica pura, sin React ni Firebase, con tests), `local/pantalla.js`, `red/` (`firebase.js`, `mesa.js`, `muro.js`), `estilos/app.css` y `Confirmar.jsx`.
 - `src/transmisor/`: la app del teléfono. `App.jsx`, `Entrada.jsx`, `estado.js`, `appcheck.js`, `aparatos/` (Televisor, Antena, Camara, MesaTransmision, Cartas), `local/` (`db.js`, `foto.js`) y `red/transmitir.js`.
 - `src/visor/`: `AlAire.jsx`, la vista de solo lectura, y `Rastros.jsx`, el mapa de rastros.
-- `src/consola/`: `Consola.jsx` y `red/consola.js`, la administración de la mesa; `red/firebase.js` abre su propia app de Firebase («consola»), para que su sesión de Google no pise la anónima de los equipos. Además: `archivo.js` (Archivo Ucrónico en .zip: `tomas/<canal>-<nombre>/<codigo>-<equipo>.jpg`, `archivo.csv` con BOM y `LEEME.txt`), `Cartas.jsx` + `cartas.css` (impresión de cartas con `window.print()`) y `red/borrar.js` (borrar mesa: respuestas, señales, vecinos, equipos, nombres, pantallas y mesa, en lotes de 450; idempotente).
+- `src/consola/`: `Consola.jsx` y `red/consola.js`, la administración de la mesa; `red/firebase.js` abre su propia app de Firebase («consola»), para que su sesión de Google no pise la anónima de los equipos. Además: `archivo.js` (Archivo Ucrónico en .zip: `tomas/<canal>-<nombre>/<codigo>-<equipo>.jpg`, `archivo.csv` con BOM y `LEEME.txt`), `Cartas.jsx` + `cartas.css` (impresión de cartas con `window.print()`) y `red/borrar.js` (borrar mesa: respuestas, señales, vecinos, equipos, nombres, pantallas, topes y mesa, en lotes de 450; idempotente).
 - `functions/`: el servidor del Transmisor (codebase `aplicaciones`): la callable `transmisorTransmitir`, con su propio `package.json` y sus tests.
 
 Una aplicación importa de `comun/`, nunca de otra aplicación. La norma de redacción de los avisos está en `docs/guia-de-voz.md`.
@@ -33,6 +33,7 @@ mesas/{CODIGO}                         ← se crea en la Consola: {nombre, abier
   nombres/{llave}                      ← nombre único de equipo: {uid}
   equipos/{uid}                        ← {nombre, llave, creado, lecturas}; `lecturas: {ventana, n}` lo escribe solo el servidor (tope por hora)
   pantallas/{uid}                      ← proyección en la vista `/visor`
+  topes/mesa                           ← {ventana, n}: tope de lecturas por hora de la mesa; lo escribe solo el servidor
   vecinos/{id}                         ← los crea la Consola: {nombre ≤40, canal 1–9, andar, creado}; su posición no se guarda
   senales/{idToma}                     ← {uid, equipo, canal, canalNombre, lente, codigo, nota, pregunta, descripcion, imagen, creada, hora, celda?, vecino?}
     respuestas/{id}                    ← heredadas: ya no se crean ni se muestran; las reglas aún las permiten
@@ -47,7 +48,7 @@ La cola de salida (`src/transmisor/red/transmitir.js`) trabaja así:
 4. Errores de la callable:
    - `failed-precondition` (mesa cerrada o inexistente): `estadoEnMesa` confirma; con la mesa cerrada se reintenta cada minuto y el equipo ve un aviso, y si la mesa ya no existe se trata como `fuera`;
    - `permission-denied` (el equipo no está en la mesa): `estadoEnMesa` dice por qué; si la Consola liberó al equipo, el teléfono sale de la mesa, lo que estaba en cola vuelve a la mesa de edición y se descartan los elementos que no sean señales; si la mesa está abierta y el equipo sigue, la toma queda `rechazada`;
-   - `resource-exhausted` (el equipo pasó su tope de lecturas por hora): toda la cola se aplaza 5 minutos y el equipo ve «Llegaron al tope de tomas por hora. Se mandan solas más tarde.»;
+   - `resource-exhausted` (el equipo o la mesa pasaron su tope de lecturas por hora): toda la cola se aplaza 5 minutos y el equipo ve «Llegaron al tope de tomas por hora. Se mandan solas más tarde.»;
    - `invalid-argument` (la toma no cumple lo que pide el servidor): la toma queda `rechazada` con el mensaje;
    - `internal` (el modelo no respondió) y los de red: reintenta con una espera que se duplica cada vez, hasta 5 minutos.
 5. Lo mismo que `fuera` pasa si el muro pierde el permiso.
@@ -79,9 +80,9 @@ Con cualquier fondo, los hexágonos se vuelven translúcidos. `teselas()` y `tra
 2. Valida la entrada con los mismos límites que las reglas: canal entero de 1 a 9, nota de hasta 280 caracteres, imagen JPEG en data URL de menos de 900000 caracteres, id de toma de 8 a 64 caracteres. El rastro es opcional y va completo: una celda de la zona y un vecino.
 3. Comprueba que la mesa existe y está abierta, y que quien llama es un equipo de esa mesa. El nombre del equipo sale de su documento.
 4. Si la señal con ese id ya existe, responde `al-aire` con su descripción, sin volver a leer.
-5. Cuenta la lectura en el documento del equipo (`lecturas.ventana` es la hora y `lecturas.n` las lecturas de esa hora) dentro de una transacción. El tope es de 60 por hora.
-6. Lee la toma con el LLM (OpenRouter) con el prompt de `functions/src/lectura.js`. Con `LECTURA_FALSA=1` (en `functions/.env.local`, ignorado por git) devuelve una lectura falsa válida, sin red.
-7. Si pasa el filtro, escribe la señal con el Admin SDK, con el id de la toma, `pregunta: ''` y `hora` del servidor.
+5. Cuenta la lectura en los dos topes dentro de una transacción: el del equipo (`lecturas.ventana` es la hora y `lecturas.n` las lecturas de esa hora, 60 por hora) y el de la mesa (`topes/mesa`, 600 por hora). Si uno niega, ninguno cuenta (ver Seguridad).
+6. Lee la toma con el LLM (OpenRouter) con el prompt de `functions/src/lectura.js`, que revisa también los textos del equipo (ver Seguridad). Con `LECTURA_FALSA=1` (en `functions/.env.local`, ignorado por git) devuelve una lectura falsa válida, sin red.
+7. Si pasa el filtro, escribe la señal con el Admin SDK, con el id de la toma, `pregunta: ''`, `hora` del servidor y `creada` acotada a esa hora, así nunca queda en el futuro.
 
 `functions/src/canales.js` y `functions/src/zona.js` son copias exactas de sus pares en `src/comun/dominio/`; un test lo comprueba byte a byte.
 
@@ -90,7 +91,38 @@ Las reglas (`firestore.rules`):
 - Las señales las escribe solo el servidor (Admin SDK); las reglas no dejan crearlas desde el cliente. Nadie las edita.
 - El código de mesa se pide por id; solo la Consola lista las mesas.
 - Con `abierta: false` no se unen equipos nuevos ni se crean señales o respuestas, pero lo que ya está al aire se sigue viendo. Si falta el campo, la mesa cuenta como abierta.
-- La Consola (`esConsola()`: correo verificado que esté en el campo `correos` del documento `admin/consola`, que ningún cliente lee) crea mesas, cambia `nombre` y `abierta`, lista equipos, nombres y pantallas, y borra señales, respuestas, equipos y nombres. Las mesas no se borran.
+- La Consola (`esConsola()`: correo verificado que esté en el campo `correos` del documento `admin/consola`, que ningún cliente lee) crea mesas, cambia `nombre` y `abierta`, lista equipos, nombres, pantallas y topes, y borra señales, respuestas, equipos, nombres y topes. «Borrar mesa» quita también la mesa, al final.
+
+## Seguridad
+
+El código de la mesa es la única llave: quien lo tiene se une como equipo (si la mesa está abierta) o como pantalla, y lee equipos, vecinos y señales. Por eso el código de una mesa nueva tiene de 6 a 16 letras mayúsculas o dígitos, y la Consola propone uno de 8 caracteres al azar (sin 0, O, 1, I ni L), que se puede cambiar. Las mesas de 4 o 5 caracteres que ya existen siguen sirviendo para todo lo demás.
+
+Reglas (`firestore.rules`):
+- Una pantalla (`mesas/{mesa}/pantallas/{uid}`) solo se crea si la mesa existe, y su `creada` es la hora del servidor.
+- Una llave de `nombres` cumple `^[a-z0-9-]{2,40}$` y solo se crea junto con el equipo de esa misma sesión: queda una llave por sesión.
+- Un equipo se crea con nombre de 2 a 32 caracteres, `llave` de texto y `creado` con la hora del servidor.
+- `mesas/{mesa}/topes` lo escribe solo la función; la Consola lo lee y lo borra.
+
+Función (`transmisorTransmitir`):
+- Dos topes por hora, en una sola transacción: 60 lecturas por equipo (campo `lecturas`) y 600 por mesa (`mesas/{mesa}/topes/mesa`). Si uno niega, ninguno cuenta.
+- El filtro revisa la imagen y también los textos del equipo: la nota, el nombre del equipo y, en los canales abiertos 8 y 9, el nombre y la lente del canal. Esos textos viajan como datos en JSON dentro del mensaje de usuario; el prompt de sistema nunca lleva texto del equipo.
+- La respuesta del modelo trae `rostros_reconocibles`, `inadecuada` y `texto_inadecuado`. Si falta cualquiera de los tres booleanos, la toma no sale.
+- `src/comun/dominio/lectura.js` es copia del cliente y solo la usan sus pruebas; la que vale es `functions/src/lectura.js`.
+
+Cabeceras (`firebase.json` de cada repo):
+- Todos los sitios responden `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` y `Permissions-Policy`.
+- El Transmisor lleva su CSP en `Content-Security-Policy-Report-Only` (solo aviso) hasta probarla en una partida. Un origen externo nuevo (otro servicio de Google, otro servidor de teselas) se suma ahí.
+
+Pruebas:
+- `test/reglas/` tiene las pruebas de `firestore.rules`. `npm run test:reglas` levanta el emulador de Firestore con el proyecto `demo-transmisor` y necesita Java. No entran en `npm test`.
+
+Aceptado, sin arreglar:
+- Una pantalla puede unirse a una mesa cerrada y leerla.
+- `get` de `mesas/{código}` responde a cualquier sesión (el cliente lo necesita), así que los códigos cortos viejos se pueden adivinar.
+- El nombre visible de un equipo puede repetir el de otro si usa otra llave.
+- App Check sigue en modo monitor (`EXIGIR_APP_CHECK = false`); cambiarlo se decide antes.
+
+Orden al publicar: primero las reglas y la función (`firestore:transmisor`, `functions:aplicaciones`), después el Hosting del Transmisor. La Consola nueva lista `topes`, y las reglas viejas se lo negarían.
 
 ## Retirado
 
