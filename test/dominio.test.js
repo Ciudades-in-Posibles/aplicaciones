@@ -5,7 +5,7 @@ import { sacarDelAire, crearToma, encolar, ponerAlAire, rechazar, volverALocal, 
 import { agregar, mover, quitar, sincronizar } from '../src/comun/dominio/tira.js';
 import { validarLectura, promptLectura } from '../src/comun/dominio/lectura.js';
 import { normalizarCodigo, codigoValido, codigoAlAzar, codigoNuevoValido, MIN_CODIGO_NUEVO, ALFABETO_CODIGO, llaveNombre, nombreValido, mesaAbierta, resumenMesa } from '../src/comun/dominio/mesa.js';
-import { nuevoElemento, listos, reprogramar, aplazar, clasificarError, topeDeError, textoDeRechazo, textoDeTope, ESPERA_TOPE_MS, ESPERA_AVISO_MS, TEXTO_RECHAZO_SIN_MOTIVO, TEXTO_TOPE_MESA, TEXTO_TOPE_EQUIPO, TEXTO_SIN_VERIFICAR } from '../src/comun/dominio/cola.js';
+import { nuevoElemento, listos, reprogramar, reprogramarJuntos, aplazar, clasificarError, topeDeError, textoDeRechazo, textoDeTope, ESPERA_TOPE_MS, ESPERA_AVISO_MS, TEXTO_RECHAZO_SIN_MOTIVO, TEXTO_TOPE_MESA, TEXTO_TOPE_EQUIPO, TEXTO_SIN_VERIFICAR } from '../src/comun/dominio/cola.js';
 
 test('nueve canales, del 1 al 9', () => {
   assert.equal(CANALES.length, 9);
@@ -130,6 +130,19 @@ test('la cola reintenta con espera creciente', () => {
   e = reprogramar(e, 0);
   assert.equal(e.siguiente, 10000);
   assert.equal(listos([e], 9999).length, 0);
+});
+
+test('sin verificar, la cola espera junta y no rota un elemento por vuelta', () => {
+  const a = nuevoElemento({ id: 'a', tipo: 'senal', ref: 'a', ahora: 0 });
+  const b = nuevoElemento({ id: 'b', tipo: 'senal', ref: 'b', ahora: 0 });
+  const c = aplazar(nuevoElemento({ id: 'c', tipo: 'senal', ref: 'c', ahora: 0 }), 0, ESPERA_TOPE_MS);
+  let cola = reprogramarJuntos([a, b, c], 1000);
+  assert.deepEqual(cola.map((e) => e.siguiente), [6000, 6000, ESPERA_TOPE_MS]); // c ya esperaba más
+  assert.equal(listos(cola, 5999).length, 0);
+  // vuelve a fallar: la espera del bloque crece con la del primero
+  cola = reprogramarJuntos(listos(cola, 6000), 6000);
+  assert.deepEqual(cola.map((e) => e.siguiente), [16000, 16000]);
+  assert.deepEqual(reprogramarJuntos([], 0), []);
 });
 
 test('al aire de prueba: sin mesa, y vuelve a local al unirse', () => {

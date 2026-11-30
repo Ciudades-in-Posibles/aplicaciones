@@ -72,7 +72,7 @@ export async function transmitir({ db, uid, datos, llamarLLM, lecturaFalsa: fals
 
   const negado = await reservarLectura(db, refEquipo, refTopeMesa, ahora);
   if (negado) {
-    // details.tope deja que el cliente distinga los dos topes si algún día muestra avisos distintos
+    // details.tope deja que el cliente muestre el aviso del tope que corresponde (equipo o mesa)
     throw new HttpsError('resource-exhausted', negado === 'mesa' ? AVISO_TOPE_MESA : AVISO_TOPE_EQUIPO, { tope: negado });
   }
 

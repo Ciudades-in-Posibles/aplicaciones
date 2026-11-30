@@ -28,6 +28,18 @@ export function reprogramar(elemento, ahora) {
   return { ...elemento, intentos, siguiente: ahora + espera };
 }
 
+/**
+ * Reintento en bloque: el primero espera como tras un fallo de red y los demás esperan con él,
+ * para que la cola no rote un elemento distinto en cada vuelta (p. ej. sin App Check, todos fallarían igual).
+ * @returns {object[]} los elementos reprogramados, en el mismo orden
+ */
+export function reprogramarJuntos(elementos, ahora) {
+  if (!elementos.length) return [];
+  const [primero, ...resto] = elementos;
+  const p = reprogramar(primero, ahora);
+  return [p, ...resto.map((e) => ({ ...e, siguiente: Math.max(e.siguiente, p.siguiente) }))];
+}
+
 /** Deja el elemento para después, sin tratarlo como un fallo de red. */
 export function aplazar(elemento, ahora, esperaMs) {
   return { ...elemento, siguiente: ahora + esperaMs };

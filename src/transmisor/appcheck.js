@@ -2,9 +2,9 @@
  * App Check del Transmisor (reCAPTCHA Enterprise). Solo lo llama el Transmisor:
  * el Visor y la Consola no lo cargan.
  *
- * La clave del sitio sale de VITE_RECAPTCHA_SITE_KEY. Si no existe (todavía no hay clave real),
- * no se inicializa y la app funciona igual: la función solo registra en el log si llega el token.
- * Con emuladores usa un token de depuración.
+ * La clave del sitio sale de VITE_RECAPTCHA_SITE_KEY. Si no existe, no se inicializa: en el emulador
+ * la app funciona igual (allí no se exige App Check), pero la función publicada lo exige desde
+ * dic 2026 y rechaza las tomas con `unauthenticated`. Con emuladores usa un token de depuración.
  */
 
 let iniciado = null;

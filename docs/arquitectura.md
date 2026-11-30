@@ -48,7 +48,8 @@ La cola de salida (`src/transmisor/red/transmitir.js`) trabaja así:
 4. Errores de la callable:
    - `failed-precondition` (mesa cerrada o inexistente): `estadoEnMesa` confirma; con la mesa cerrada se reintenta cada minuto y el equipo ve un aviso, y si la mesa ya no existe se trata como `fuera`;
    - `permission-denied` (el equipo no está en la mesa): `estadoEnMesa` dice por qué; si la Consola liberó al equipo, el teléfono sale de la mesa, lo que estaba en cola vuelve a la mesa de edición y se descartan los elementos que no sean señales; si la mesa está abierta y el equipo sigue, la toma queda `rechazada`;
-   - `resource-exhausted` (el equipo o la mesa pasaron su tope de lecturas por hora): toda la cola se aplaza 5 minutos y el equipo ve «Llegaron al tope de tomas por hora. Se mandan solas más tarde.»;
+   - `resource-exhausted` (el equipo o la mesa pasaron su tope de lecturas por hora): toda la cola se aplaza 5 minutos y el equipo ve el aviso de su tope, como mucho cada 5 minutos: «Llegaron al tope de tomas por hora. Se mandan solas más tarde.» (equipo) o «Se sobrepasó el límite de visualizaciones por hora.» (mesa, `details.tope`);
+   - `unauthenticated` (el servidor no pudo verificar el teléfono con App Check): la cola espera junta, con la espera creciente del primer elemento, y el equipo ve «No se pudo verificar este teléfono. Recargar la aplicación.», como mucho cada 5 minutos;
    - `invalid-argument` (la toma no cumple lo que pide el servidor): la toma queda `rechazada` con el mensaje;
    - `internal` (el modelo no respondió) y los de red: reintenta con una espera que se duplica cada vez, hasta 5 minutos.
 5. Lo mismo que `fuera` pasa si el muro pierde el permiso.
@@ -76,7 +77,7 @@ Con cualquier fondo, los hexágonos se vuelven translúcidos. `teselas()` y `tra
 ## En el servidor
 
 `functions/` es el codebase `aplicaciones` del proyecto (el sitio tiene el suyo, `default`). `transmisorTransmitir` es una callable v2 en `us-central1`, con el secreto `OPENROUTER_API_KEY`, 90 s y 512 MiB. Para cada llamada:
-1. Exige sesión y App Check (`EXIGIR_APP_CHECK = true` en `functions/index.js`, desde diciembre de 2026; en las partidas de noviembre, 108 de 108 llamadas ya traían token). Sin token, la función responde `unauthenticated`: el teléfono deja la toma en cola y avisa que recarguen la aplicación. Para volver al modo monitor, `false` y publicar la función. Nunca se exige App Check en Firestore.
+1. Exige sesión y App Check (`EXIGIR_APP_CHECK` en `functions/index.js`, desde diciembre de 2026; vale `true` salvo en el emulador, donde el modo local no tiene clave de reCAPTCHA; en las partidas de noviembre, 108 de 108 llamadas ya traían token). Sin token, la función responde `unauthenticated`: el teléfono deja la toma en cola y avisa que recarguen la aplicación. Para volver al modo monitor, `false` y publicar la función. Nunca se exige App Check en Firestore.
 2. Valida la entrada con los mismos límites que las reglas: canal entero de 1 a 9, nota de hasta 280 caracteres, imagen JPEG en data URL de menos de 900000 caracteres, id de toma de 8 a 64 caracteres. El rastro es opcional y va completo: una celda de la zona y un vecino.
 3. Comprueba que la mesa existe y está abierta, y que quien llama es un equipo de esa mesa. El nombre del equipo sale de su documento.
 4. Si la señal con ese id ya existe, responde `al-aire` con su descripción, sin volver a leer.

@@ -9,7 +9,7 @@ import { httpsCallable } from 'firebase/functions';
 import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, functions } from '../../comun/red/firebase.js';
 import { asegurarSesion, estadoEnMesa } from '../../comun/red/mesa.js';
-import { listos, reprogramar, aplazar, clasificarError, topeDeError, ESPERA_CERRADA_MS, ESPERA_TOPE_MS } from '../../comun/dominio/cola.js';
+import { listos, reprogramar, reprogramarJuntos, aplazar, clasificarError, topeDeError, ESPERA_CERRADA_MS, ESPERA_TOPE_MS } from '../../comun/dominio/cola.js';
 import { ponerAlAire, rechazar } from '../../comun/dominio/toma.js';
 import * as local from '../local/db.js';
 
@@ -108,8 +108,10 @@ export async function procesarCola(contexto, avisar = () => {}) {
           return;
         }
         if (clase === 'sin-verificar') {
-          // App Check: las demás tomas fallarían igual, así que se reintenta este elemento y se corta la vuelta
-          await local.guardarEnCola(reprogramar(e, Date.now()));
+          // App Check: las demás tomas fallarían igual, así que esperan todas juntas con este elemento
+          // (con espera creciente) y se corta la vuelta
+          const juntos = reprogramarJuntos(pendientes.slice(i).filter((otro) => otro.tipo === 'senal'), Date.now());
+          for (const otro of juntos) await local.guardarEnCola(otro);
           avisar({ tipo: e.tipo, ref: e.ref, error: 'sin-verificar' });
           return;
         }
