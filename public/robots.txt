@@ -1,0 +1,5 @@
+# Transmisor · Ciudades(In)Posibles
+# La entrada se puede indexar; la Consola (administración) y el Visor (pantallas) quedan fuera.
+User-agent: *
+Disallow: /consola
+Disallow: /visor
